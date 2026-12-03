@@ -36,6 +36,7 @@ logging:
     level: "%5p correlationId=%X{correlationId:-}"
 
 server:
+  port: ${PORT:8080}
   error:
     include-stacktrace: never
     include-message: never

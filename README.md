@@ -522,3 +522,40 @@ X-Correlation-Id: <номер нашего запроса>
 - Больнице не повторяем сообщение: если она была недоступна, про этот пакет она не узнает (в логе есть `WARN`).
   Для надёжной доставки нужна очередь или таблица исходящих сообщений.
 - Нет счётчика ошибок больницы и оповещения о них.
+## Docker и CI
+
+Публичного адреса нет: проект не выложен нигде, проверка только на ноутбуке.
+
+### Сборка образа
+
+```powershell
+docker build -t bloodbank:local .
+```
+
+### Запуск контейнера
+
+Значения в `< >` подставь свои. Настоящие пароли и секреты в git не коммитим.
+
+```powershell
+docker run --rm -p 8080:8080 `
+  -e SPRING_PROFILES_ACTIVE=prod `
+  -e CSS_DB_URL=jdbc:postgresql://host.docker.internal:5432/css `
+  -e CSS_DB_USER=css `
+  -e "CSS_DB_PASSWORD=<пароль базы>" `
+  -e "CSS_JWT_SECRET=<секрет от 32 символов>" `
+  -e APP_DOWNSTREAM_BASEURL=http://host.docker.internal:9090 `
+  bloodbank:local
+```
+
+### Проверка
+
+| Адрес | Результат |
+|---|---|
+| `/actuator/health` | 200, `{"status":"UP"}` |
+| `/actuator/env` | 404 |
+| `/actuator/heapdump` | 404 |
+
+### CI
+
+На каждый push GitHub Actions запускает `mvn verify`.
+Зелёный запуск: <ссылка на запуск в Actions>
