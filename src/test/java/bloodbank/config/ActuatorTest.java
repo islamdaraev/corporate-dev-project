@@ -11,8 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Лаба 5: из actuator без токена открыт только /actuator/health (строка таблицы прав).
- * Остальное закрыто цепочкой фильтров: сначала 401, до самого actuator запрос не доходит.
+ * Из actuator без токена открыт только /actuator/health (строка таблицы прав).
+ * info и остальное закрыто цепочкой фильтров: 401. А env, heapdump и metrics не опубликованы совсем: 404 (лаба 6).
  */
 @SpringBootTest(classes = Application.class)
 @AutoConfigureMockMvc
@@ -34,9 +34,23 @@ class ActuatorTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Лаба 6: опасные адреса не опубликованы, их просто нет. Это 404, а не 401: ответ одинаков для всех. */
     @Test
-    void envAndHeapdumpAreNotAvailable() throws Exception {
-        mvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/actuator/heapdump")).andExpect(status().isUnauthorized());
+    void envHeapdumpAndMetricsAreNotAvailable() throws Exception {
+        mvc.perform(get("/actuator/env")).andExpect(status().isNotFound());
+        mvc.perform(get("/actuator/heapdump")).andExpect(status().isNotFound());
+        mvc.perform(get("/actuator/metrics")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void subPathsOfTheHiddenEndpointsAreNotAvailableToo() throws Exception {
+        mvc.perform(get("/actuator/env/spring.datasource.password")).andExpect(status().isNotFound());
+        mvc.perform(get("/actuator/metrics/jvm.memory.used")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void otherUnpublishedEndpointsStayClosedWith401() throws Exception {
+        mvc.perform(get("/actuator/beans")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/actuator/configprops")).andExpect(status().isUnauthorized());
     }
 }

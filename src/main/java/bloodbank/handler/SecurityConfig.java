@@ -26,20 +26,33 @@ public class SecurityConfig {
 
         return http
                 .authorizeHttpRequests(rules -> rules
-                        // 1. вход: сюда приходят за токеном, токена ещё нет
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                        // 1. регистрация и вход: сюда приходят за токеном, токена ещё нет
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         // 2. проверка "жив ли сервис"
                         .requestMatchers("/actuator/health").permitAll()
+                        // 2а. опасные actuator-адреса мы НЕ публикуем (exposure: health,info), поэтому их просто нет: ответ 404.
+                        // Без этой строки их закрыл бы 401, а лаба хочет именно 404 ("такого адреса нет").
+                        // Это безопасно только пока они не опубликованы: ActuatorTest следит, что ответ остаётся 404.
+                        .requestMatchers("/actuator/env/**", "/actuator/heapdump/**", "/actuator/metrics/**").permitAll()
                         // 3. наша страница входа и её css и js (только эти адреса, /api сюда не попадает)
                         .requestMatchers("/", "/index.html", "/favicon.ico", "/*.css", "/*.js",
                                 "/css/**", "/js/**").permitAll()
                         // 4. Swagger: описание API открыто без токена
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        // 5. закрытое действие: только главврач
+                        // 5. только главврач: выдать, назначить получателя, удалить, работать с пользователями
                         .requestMatchers(HttpMethod.POST, "/api/v1/blood-units/*/issue").hasRole("CHIEF_PHYSICIAN")
-                        // 6. остальное API и "кто я": обе роли
-                        .requestMatchers("/api/v1/**", "/api/me").hasAnyRole("LAB_TECHNICIAN", "CHIEF_PHYSICIAN")
-                        // 7. всё, что не перечислено выше, запрещено
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/blood-units/*/recipient").hasRole("CHIEF_PHYSICIAN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/blood-units/*").hasRole("CHIEF_PHYSICIAN")
+                        .requestMatchers("/api/v1/users/**").hasRole("CHIEF_PHYSICIAN")
+                        // 6. "мои пакеты": только USER
+                        .requestMatchers(HttpMethod.GET, "/api/v1/my/blood-units").hasRole("USER")
+                        // 7. история и "кто я": любой вошедший. Чей пакет, проверяет сервис (владелец)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/blood-units/*/history")
+                        .hasAnyRole("USER", "LAB_TECHNICIAN", "CHIEF_PHYSICIAN")
+                        .requestMatchers("/api/me").hasAnyRole("USER", "LAB_TECHNICIAN", "CHIEF_PHYSICIAN")
+                        // 8. всё остальное API: только сотрудники. Зарегистрированный USER получит 403
+                        .requestMatchers("/api/v1/**").hasAnyRole("LAB_TECHNICIAN", "CHIEF_PHYSICIAN")
+                        // 9. всё, что не перечислено выше, запрещено
                         .anyRequest().denyAll())
                 // каждый запрос должен принести Authorization: Bearer <токен>, проверяет его JwtDecoder
                 .oauth2ResourceServer(oauth -> oauth

@@ -15,6 +15,12 @@ final class TestTokens {
     private TestTokens() {
     }
 
+    /** Обычный зарегистрированный пользователь: только следит за своими пакетами. */
+    static RequestPostProcessor user(String name) {
+        return jwt().jwt(token -> token.subject(name))
+                .authorities(new SimpleGrantedAuthority("ROLE_USER"));
+    }
+
     /** Лаборант (младшая роль): создаёт и читает, но выдавать пакеты не может. */
     static RequestPostProcessor technician() {
         return jwt().jwt(token -> token.subject("technician"))

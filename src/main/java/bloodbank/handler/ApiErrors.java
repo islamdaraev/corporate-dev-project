@@ -2,7 +2,13 @@ package bloodbank.handler;
 
 import bloodbank.domain.DuplicateBloodUnit;
 import bloodbank.domain.ForbiddenTransition;
+import bloodbank.domain.InvalidInput;
 import bloodbank.domain.MissingBloodUnit;
+import bloodbank.domain.MissingUser;
+import bloodbank.domain.RecipientMissing;
+import bloodbank.domain.RoleChangeForbidden;
+import bloodbank.domain.UnitLocked;
+import bloodbank.domain.UsernameTaken;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -24,7 +30,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import java.util.Arrays;
 
 /**
- * Единственное место, которое знает про коды 400, 401, 403, 404, 409, 415 и 500
+ * Единственное место, которое знает про коды 400, 401, 403, 404, 409, 415, 429 и 500
  * (401 и 403 из цепочки фильтров пишет SecurityErrors, но тело у них такое же).
  * Исключения из domain про HTTP ничего не знают, здесь мы превращаем их в ApiError.
  */
@@ -100,6 +106,46 @@ public class ApiErrors {
         return answer(HttpStatus.FORBIDDEN, "FORBIDDEN", "not allowed for your role", correlation(req));
     }
 
+    /** Имя, пароль, получатель или роль не проходят правила. */
+    @ExceptionHandler(InvalidInput.class)
+    public ResponseEntity<ApiError> invalidInput(InvalidInput ex, HttpServletRequest req) {
+        return answer(HttpStatus.BAD_REQUEST, "VALIDATION", ex.getMessage(), correlation(req));
+    }
+
+    @ExceptionHandler(UsernameTaken.class)
+    public ResponseEntity<ApiError> usernameTaken(UsernameTaken ex, HttpServletRequest req) {
+        return answer(HttpStatus.CONFLICT, "USERNAME_TAKEN", ex.getMessage(), correlation(req));
+    }
+
+    @ExceptionHandler(MissingUser.class)
+    public ResponseEntity<ApiError> missingUser(MissingUser ex, HttpServletRequest req) {
+        return answer(HttpStatus.NOT_FOUND, "NOT_FOUND", ex.getMessage(), correlation(req));
+    }
+
+    @ExceptionHandler(RoleChangeForbidden.class)
+    public ResponseEntity<ApiError> roleChange(RoleChangeForbidden ex, HttpServletRequest req) {
+        return answer(HttpStatus.CONFLICT, "ROLE_CHANGE_FORBIDDEN", ex.getMessage(), correlation(req));
+    }
+
+    /** Выдать пакет "никому" нельзя. */
+    @ExceptionHandler(RecipientMissing.class)
+    public ResponseEntity<ApiError> noRecipient(RecipientMissing ex, HttpServletRequest req) {
+        return answer(HttpStatus.CONFLICT, "NO_RECIPIENT", ex.getMessage(), correlation(req));
+    }
+
+    @ExceptionHandler(UnitLocked.class)
+    public ResponseEntity<ApiError> locked(UnitLocked ex, HttpServletRequest req) {
+        return answer(HttpStatus.CONFLICT, "UNIT_LOCKED", ex.getMessage(), correlation(req));
+    }
+
+    /** Защита от перебора: 429 и заголовок Retry-After, через сколько секунд можно повторить. */
+    @ExceptionHandler(TooManyAttempts.class)
+    public ResponseEntity<ApiError> tooMany(TooManyAttempts ex, HttpServletRequest req) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(ex.retryAfterSeconds()))
+                .body(new ApiError("TOO_MANY_ATTEMPTS", ex.getMessage(), correlation(req)));
+    }
+
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ApiError> unsupportedType(HttpMediaTypeNotSupportedException ex, HttpServletRequest req) {
         return answer(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED", "content type is not supported", correlation(req));
@@ -128,8 +174,8 @@ public class ApiErrors {
         return ResponseEntity.status(status).body(new ApiError(code, message, correlationId));
     }
 
-    /** Правило про X-Correlation-Id одно на весь проект, оно лежит в CorrelationId. */
+    /** Номер уже заведён в CorrelationFilter и лежит в MDC. Здесь его только читаем. */
     private String correlation(HttpServletRequest req) {
-        return CorrelationId.from(req);
+        return CorrelationId.current();
     }
 }

@@ -37,6 +37,16 @@ public class BloodUnitEntity {
     @Column(name = "rh_factor")
     private String rhFactor;
 
+    // получатель: id пользователя из app_user, кто и когда назначил (V6). Пока не назначен, все три пустые
+    @Column(name = "recipient_id")
+    private UUID recipientId;
+
+    @Column(name = "recipient_assigned_by")
+    private String recipientAssignedBy;
+
+    @Column(name = "recipient_assigned_at")
+    private OffsetDateTime recipientAssignedAt;
+
     // время ставит база (DEFAULT now()), поэтому Java его не пишет
     @Column(name = "created_at", insertable = false, updatable = false)
     private OffsetDateTime createdAt;

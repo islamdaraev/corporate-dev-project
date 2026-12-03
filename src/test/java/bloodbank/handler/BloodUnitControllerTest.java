@@ -10,6 +10,7 @@ import bloodbank.domain.BloodUnitView;
 import bloodbank.domain.DuplicateBloodUnit;
 import bloodbank.domain.MissingBloodUnit;
 import bloodbank.domain.RhFactor;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -19,10 +20,13 @@ import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.UUID;
 
 import static bloodbank.handler.TestTokens.technician;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -66,7 +70,7 @@ class BloodUnitControllerTest {
     @Test
     void validBodyGives201WithLocationAndStatus() throws Exception {
         BloodUnitId id = BloodUnitId.newId();
-        when(service.register(any(BloodUnitId.class), any(BloodUnitNumber.class), eq("Первая заявка"), any(), any()))
+        when(service.register(any(BloodUnitId.class), any(BloodUnitNumber.class), eq("Первая заявка"), any(), any(), eq("technician")))
                 .thenReturn(unit(id, "Первая заявка", null, null));
 
         mvc.perform(post(URL).with(technician()).contentType(MediaType.APPLICATION_JSON)
@@ -81,7 +85,7 @@ class BloodUnitControllerTest {
 
     @Test
     void bodyWithoutGroupAndRhDoesNotShowThemInTheAnswer() throws Exception {
-        when(service.register(any(BloodUnitId.class), any(BloodUnitNumber.class), any(), isNull(), isNull()))
+        when(service.register(any(BloodUnitId.class), any(BloodUnitNumber.class), any(), isNull(), isNull(), any()))
                 .thenReturn(unit(BloodUnitId.newId(), "Первая заявка", null, null));
 
         mvc.perform(post(URL).with(technician()).contentType(MediaType.APPLICATION_JSON)
@@ -93,7 +97,7 @@ class BloodUnitControllerTest {
 
     @Test
     void groupAndRhFromTheBodyReachTheServiceAndComeBack() throws Exception {
-        when(service.register(any(BloodUnitId.class), any(BloodUnitNumber.class), any(), any(), any()))
+        when(service.register(any(BloodUnitId.class), any(BloodUnitNumber.class), any(), any(), any(), any()))
                 .thenReturn(unit(BloodUnitId.newId(), "Цельная кровь", BloodGroup.A, RhFactor.POSITIVE));
 
         mvc.perform(post(URL).with(technician()).contentType(MediaType.APPLICATION_JSON)
@@ -104,7 +108,7 @@ class BloodUnitControllerTest {
                 .andExpect(jsonPath("$.rhFactor").value("POSITIVE"));
 
         verify(service).register(any(BloodUnitId.class), any(BloodUnitNumber.class), eq("Цельная кровь"),
-                eq(BloodGroup.A), eq(RhFactor.POSITIVE));
+                eq(BloodGroup.A), eq(RhFactor.POSITIVE), eq("technician"));
     }
 
     @Test
@@ -170,7 +174,7 @@ class BloodUnitControllerTest {
     @Test
     void titleOf120CharactersIsAccepted() throws Exception {
         String title = "x".repeat(120);
-        when(service.register(any(BloodUnitId.class), any(BloodUnitNumber.class), eq(title), any(), any()))
+        when(service.register(any(BloodUnitId.class), any(BloodUnitNumber.class), eq(title), any(), any(), any()))
                 .thenReturn(unit(BloodUnitId.newId(), title, null, null));
 
         mvc.perform(post(URL).with(technician()).contentType(MediaType.APPLICATION_JSON).content(body("BU-2026-000001", title)))
@@ -203,7 +207,7 @@ class BloodUnitControllerTest {
 
     @Test
     void duplicateBusinessKeyGives409Duplicate() throws Exception {
-        when(service.register(any(BloodUnitId.class), any(BloodUnitNumber.class), any(), any(), any()))
+        when(service.register(any(BloodUnitId.class), any(BloodUnitNumber.class), any(), any(), any(), any()))
                 .thenThrow(new DuplicateBloodUnit("BU-2026-000001"));
 
         mvc.perform(post(URL).with(technician()).contentType(MediaType.APPLICATION_JSON)
@@ -262,6 +266,40 @@ class BloodUnitControllerTest {
     void missingCorrelationIdIsMintedByTheService() throws Exception {
         mvc.perform(post(URL).with(technician()).contentType(MediaType.APPLICATION_JSON).content(body("BU-2026-000001", "")))
                 .andExpect(jsonPath("$.correlationId").isNotEmpty());
+    }
+
+    // ---------- лаба 6: один номер в заголовке ответа и в теле ----------
+
+    @Test
+    void responseHeaderEchoesTheClientsCorrelationIdAndMatchesTheBody() throws Exception {
+        mvc.perform(post(URL).with(technician()).header("X-Correlation-Id", "desk-4421")
+                        .contentType(MediaType.APPLICATION_JSON).content(body("BU-2026-000001", "")))
+                .andExpect(header().string("X-Correlation-Id", "desk-4421"))
+                .andExpect(jsonPath("$.correlationId").value("desk-4421"));
+    }
+
+    @Test
+    void withoutAHeaderTheResponseGetsAUuidAndTheBodyUsesTheSameOne() throws Exception {
+        MvcResult result = mvc.perform(post(URL).with(technician()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body("BU-2026-000001", "")))
+                .andExpect(header().string("X-Correlation-Id", org.hamcrest.Matchers.matchesPattern("[0-9a-f-]{36}")))
+                .andReturn();
+
+        String inHeader = result.getResponse().getHeader("X-Correlation-Id");
+        assertEquals(inHeader, JsonPath.read(result.getResponse().getContentAsString(), "$.correlationId"));
+    }
+
+    @Test
+    void a65CharacterIdIsReplacedAndHeaderAndBodyMatch() throws Exception {
+        String tooLong = "a".repeat(65);
+
+        MvcResult result = mvc.perform(post(URL).with(technician()).header("X-Correlation-Id", tooLong)
+                        .contentType(MediaType.APPLICATION_JSON).content(body("BU-2026-000001", "")))
+                .andReturn();
+
+        String inHeader = result.getResponse().getHeader("X-Correlation-Id");
+        assertNotEquals(tooLong, inHeader);
+        assertEquals(inHeader, JsonPath.read(result.getResponse().getContentAsString(), "$.correlationId"));
     }
 
     @Test
