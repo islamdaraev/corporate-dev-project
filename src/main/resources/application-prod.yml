@@ -5,6 +5,10 @@ spring:
     password: ${CSS_DB_PASSWORD}
 
 app:
+  downstream:
+    # адрес больницы обязателен: нет переменной APP_DOWNSTREAM_BASEURL, приложение не запустится
+    base-url: ${APP_DOWNSTREAM_BASEURL}
+    timeout: 2s
   jwt:
     # без значения по умолчанию: нет переменной CSS_JWT_SECRET, приложение не запустится
     secret: ${CSS_JWT_SECRET}

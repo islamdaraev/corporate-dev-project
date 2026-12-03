@@ -14,19 +14,24 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Без Spring и без веба: TokenService выпускает токен, декодер с тем же секретом читает его обратно. */
 class TokenServiceTest {
 
-    private static final String SECRET = "test-secret-at-least-32-bytes-long!!";
+    // секрет случайный при каждом запуске: строк-секретов в тестах нет
+    private static SecretKey randomKey() {
+        String secret = UUID.randomUUID().toString() + UUID.randomUUID();
+        return new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+    }
 
-    private final SecretKey key = new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+    private final SecretKey key = randomKey();
     private final TokenService tokens = new TokenService(new NimbusJwtEncoder(new ImmutableSecret<>(key)));
     private final JwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).build();
 
@@ -49,24 +54,23 @@ class TokenServiceTest {
 
     @Test
     void tokenLivesFifteenMinutes() {
-        Jwt jwt = decoder.decode(tokenOf("technician", "LAB_TECHNICIAN"));
+        Jwt jwt = decoder.decode(tokenOf("aidar", "USER"));
 
         assertEquals(Duration.ofMinutes(15), Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt()));
     }
 
     @Test
-    void tokenHasNoPasswordInIt() {
-        String token = tokenOf("technician", "LAB_TECHNICIAN");
-        String payload = new String(java.util.Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8);
+    void tokenContainsOnlyTheFiveExpectedClaimsAndNothingPersonal() {
+        String token = tokenOf("aidar", "USER");
+        String payload = new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8);
 
-        assertFalse(payload.contains("password"));
-        assertFalse(payload.contains("tech-dev"));
+        assertEquals(List.of("exp", "iat", "iss", "roles", "sub"),
+                decoder.decode(token).getClaims().keySet().stream().sorted().toList(), payload);
     }
 
     @Test
     void tokenSignedWithAnotherSecretIsRefused() {
-        SecretKey other = new SecretKeySpec("another-secret-at-least-32-bytes!!!".getBytes(StandardCharsets.UTF_8), "HmacSHA256");
-        JwtDecoder strangerDecoder = NimbusJwtDecoder.withSecretKey(other).build();
+        JwtDecoder strangerDecoder = NimbusJwtDecoder.withSecretKey(randomKey()).build();
 
         assertThrows(Exception.class, () -> strangerDecoder.decode(tokenOf("chief", "CHIEF_PHYSICIAN")));
     }

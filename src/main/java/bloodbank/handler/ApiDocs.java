@@ -15,7 +15,8 @@ import org.springframework.context.annotation.Configuration;
 @OpenAPIDefinition(info = @Info(
         title = "Blood Bank API",
         version = "v1",
-        description = "Учёт пакетов донорской крови: вход, регистрация, чтение и смена статуса"))
+        description = "Учёт пакетов донорской крови: регистрация и вход пользователей, пакеты, получатель, "
+                + "смена статуса и история. Роли: USER (следит за своими пакетами), LAB_TECHNICIAN, CHIEF_PHYSICIAN"))
 @SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
 public class ApiDocs {
 }

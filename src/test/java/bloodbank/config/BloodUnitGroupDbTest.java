@@ -34,7 +34,7 @@ class BloodUnitGroupDbTest {
     @Test
     void groupAndRhAreSavedAndReadBack() {
         BloodUnitId id = BloodUnitId.newId();
-        service.register(id, new BloodUnitNumber("BU-2026-000010"), "Цельная кровь", BloodGroup.A, RhFactor.POSITIVE);
+        service.register(id, new BloodUnitNumber("BU-2026-000010"), "Цельная кровь", BloodGroup.A, RhFactor.POSITIVE, "tester");
 
         BloodUnitView found = service.require(id);
 
@@ -45,7 +45,7 @@ class BloodUnitGroupDbTest {
     @Test
     void unitWithoutGroupIsSavedWithNulls() {
         BloodUnitId id = BloodUnitId.newId();
-        service.register(id, new BloodUnitNumber("BU-2026-000011"), "Без группы");
+        service.register(id, new BloodUnitNumber("BU-2026-000011"), "Без группы", "tester");
 
         BloodUnitView found = service.require(id);
 

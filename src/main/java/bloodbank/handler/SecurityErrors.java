@@ -42,6 +42,6 @@ public class SecurityErrors implements AuthenticationEntryPoint, AccessDeniedHan
         response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
-        mapper.writeValue(response.getWriter(), new ApiError(code, message, CorrelationId.from(request)));
+        mapper.writeValue(response.getWriter(), new ApiError(code, message, CorrelationId.current()));
     }
 }
