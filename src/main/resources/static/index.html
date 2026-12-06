@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F6F9FC">
+  <title>Банк крови</title>
+  <!-- пустой значок: браузер не просит /favicon.ico -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+
+  <header class="top">
+    <svg class="drop" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 2.5C12 2.5 5 10 5 15a7 7 0 0 0 14 0c0-5-7-12.5-7-12.5z" fill="#E0393E"/>
+    </svg>
+    <h1 class="brand">Банк крови</h1>
+    <span class="chip">Роли: пользователь, лаборант, главврач</span>
+
+    <div class="session" id="session" hidden>
+      <span id="who"></span>
+      <span class="muted" id="timer"></span>
+      <button type="button" class="secondary" id="logout-btn">Выйти</button>
+    </div>
+  </header>
+
+  <!-- ЭКРАН 1: вход и регистрация -->
+  <main id="screen-auth">
+    <div class="narrow">
+      <div class="banner" id="banner" role="status" hidden></div>
+
+      <div class="card">
+        <div class="tabs">
+          <button type="button" class="tab active" id="tab-login" aria-pressed="true">Вход</button>
+          <button type="button" class="tab" id="tab-register" aria-pressed="false">Регистрация</button>
+        </div>
+
+        <form id="login-form" novalidate>
+          <input id="login-username" name="username" type="text" placeholder="Имя" aria-label="Имя"
+                 autocomplete="username" spellcheck="false">
+          <input id="login-password" name="password" type="password" placeholder="Пароль" aria-label="Пароль"
+                 autocomplete="current-password">
+          <button type="submit" class="primary full">Войти</button>
+        </form>
+
+        <form id="register-form" novalidate hidden>
+          <input id="register-username" name="username" type="text" placeholder="Имя" aria-label="Имя"
+                 autocomplete="username" spellcheck="false">
+          <p class="hint">3–32 символа: латинские буквы, цифры, точка, дефис, подчёркивание</p>
+          <input id="register-password" name="password" type="password" placeholder="Пароль" aria-label="Пароль"
+                 autocomplete="new-password">
+          <p class="hint">Не короче 8 символов</p>
+          <input id="register-repeat" name="repeat" type="password" placeholder="Пароль ещё раз"
+                 aria-label="Пароль ещё раз" autocomplete="new-password">
+          <button type="submit" class="primary full">Зарегистрироваться</button>
+          <p class="hint">Новый пользователь только следит за пакетами, которые ему назначил главврач.</p>
+        </form>
+      </div>
+
+      <div class="center">
+        <button type="button" class="secondary" id="check-btn">Проверить защиту без пропуска</button>
+      </div>
+
+      <div class="card" id="auth-result" aria-live="polite" hidden></div>
+    </div>
+  </main>
+
+  <!-- ЭКРАН 2: пользователь следит за своими пакетами -->
+  <main id="screen-user" hidden>
+    <div class="grid">
+      <section class="card">
+        <div class="card-head">
+          <h2>Мои пакеты</h2>
+          <button type="button" class="secondary" id="mine-refresh">Обновить</button>
+        </div>
+        <div id="mine-list"></div>
+      </section>
+      <section class="card">
+        <h2 id="mine-history-title">История</h2>
+        <div id="mine-history"></div>
+      </section>
+    </div>
+    <div class="card" id="user-result" aria-live="polite" hidden></div>
+  </main>
+
+  <!-- ЭКРАН 3: сотрудники -->
+  <main id="screen-staff" hidden>
+    <div class="grid">
+      <div>
+        <section class="card">
+          <h2>Новый пакет</h2>
+          <input id="new-number" autocomplete="off" aria-label="Номер пакета" placeholder="BU-2026-000123" spellcheck="false">
+          <input id="new-title" autocomplete="off" aria-label="Название" value="Цельная кровь, 450 мл">
+          <div class="pair">
+            <select id="new-group" autocomplete="off" aria-label="Группа крови"></select>
+            <select id="new-rh" autocomplete="off" aria-label="Резус-фактор"></select>
+          </div>
+          <div class="buttons">
+            <button type="button" class="secondary" id="create-btn">Создать</button>
+            <button type="button" class="secondary" id="create-ready-btn">Создать и подготовить к выдаче</button>
+          </div>
+          <div class="pair">
+            <input id="open-id" autocomplete="off" aria-label="id пакета" placeholder="id пакета" spellcheck="false">
+            <button type="button" class="secondary" id="open-btn">Открыть по id</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Пакет</h2>
+          <p class="unit-line" id="unit-line"></p>
+          <div class="chain" id="chain"></div>
+          <div class="id-row" id="id-row" hidden>
+            <span class="mono" id="unit-id" translate="no"></span>
+            <button type="button" class="secondary" id="copy-btn">Копировать id</button>
+          </div>
+          <p class="unit-line" id="recipient-line"></p>
+          <div class="pair chief-only">
+            <input id="recipient-name" autocomplete="off" aria-label="Имя получателя" placeholder="имя получателя" spellcheck="false">
+            <button type="button" class="secondary" id="assign-btn">Назначить получателя</button>
+          </div>
+          <div class="buttons">
+            <button type="button" class="secondary" data-verb="test">На анализы</button>
+            <button type="button" class="secondary" data-verb="release">Допустить к выдаче</button>
+            <button type="button" class="primary" data-verb="issue">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="10" rx="2"/><path id="lock-shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/>
+              </svg>
+              Выдать в больницу
+            </button>
+          </div>
+
+          <details>
+            <summary>Изменить или удалить</summary>
+            <input id="edit-title" autocomplete="off" aria-label="Новое название" placeholder="новое название">
+            <div class="pair">
+              <select id="edit-group" autocomplete="off" aria-label="Новая группа крови"></select>
+              <select id="edit-rh" autocomplete="off" aria-label="Новый резус-фактор"></select>
+            </div>
+            <div class="buttons">
+              <button type="button" class="secondary" id="put-btn">Заменить целиком (PUT)</button>
+              <button type="button" class="secondary" id="patch-btn">Изменить заполненное (PATCH)</button>
+              <button type="button" class="danger" id="delete-btn">Удалить пакет</button>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <div>
+        <section class="card" id="staff-result" aria-live="polite"></section>
+        <section class="card">
+          <h2>История пакета</h2>
+          <div id="staff-history"></div>
+        </section>
+        <section class="card chief-only">
+          <h2>Назначить роль</h2>
+          <div class="pair">
+            <input id="role-name" autocomplete="off" aria-label="Имя пользователя" placeholder="имя пользователя" spellcheck="false">
+            <button type="button" class="secondary" id="role-find-btn">Найти</button>
+          </div>
+          <p class="unit-line" id="role-current"></p>
+          <div class="pair">
+            <select id="role-value" autocomplete="off" aria-label="Новая роль">
+              <option value="LAB_TECHNICIAN">LAB_TECHNICIAN (лаборант)</option>
+              <option value="USER">USER (пользователь)</option>
+            </select>
+            <button type="button" class="secondary" id="role-set-btn">Назначить</button>
+          </div>
+          <p class="hint">Новая роль начнёт действовать после следующего входа (до 15 минут).</p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>

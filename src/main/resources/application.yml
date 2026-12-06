@@ -1,0 +1,59 @@
+spring:
+  config:
+    # свои секреты и пароли лежат в secrets.properties (в git его нет). Переменные окружения главнее файла
+    import: "optional:file:./secrets.properties"
+  # профиля по умолчанию НЕТ: забыли указать профиль, приложение не запустится с настройками ноутбука
+  datasource:
+    hikari:
+      # каждое подключение приложения к базе сразу переходит на время Казахстана (UTC+5)
+      connection-init-sql: SET TIME ZONE 'Asia/Almaty'
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    show-sql: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    out-of-order: false
+
+app:
+  admin:
+    # первый главврач. Пусто: никого не создаём, пароля по умолчанию нет
+    username: ${CSS_ADMIN_USERNAME:}
+    password: ${CSS_ADMIN_PASSWORD:}
+  limits:
+    # защита от перебора: столько неудачных входов (имя + адрес) и столько запросов на регистрацию (адрес)
+    login-max-failures: 5
+    login-window: 15m
+    register-max-requests: 5
+    register-window: 1h
+
+# Номер запроса (correlationId) попадает в каждую строку лога: его кладёт CorrelationFilter в MDC
+logging:
+  pattern:
+    level: "%5p correlationId=%X{correlationId:-}"
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: Blood Bank

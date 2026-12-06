@@ -1,0 +1,142 @@
+/* Стиль "Мягкий". Нейтральная основа, цвет только по смыслу. */
+:root {
+  --bg: #F6F9FC;
+  --card: #FFFFFF;
+  --line: #E3E8EE;
+  --field-line: #7B8FA8;
+  --text: #0D253D;
+  --text-2: #5B6B82;
+  --primary: #533AFD;
+  --primary-hover: #4434D4;
+  --ok-bg: #E3F6EA;   --ok-text: #12532B;     /* 200, 201, 204, выдан */
+  --warn-bg: #FBF0DA; --warn-text: #6B4A12;   /* 401, 409, 429 */
+  --bad-bg: #FCE8EF;  --bad-text: #8A1140;    /* 400, 403, 404, 500 */
+  --sel-bg: #ECEAFE;  --sel-text: #2E2B8C;    /* текущий статус, выбранный пакет */
+}
+
+/* без этой строки display у блока перебьёт атрибут hidden */
+[hidden] { display: none !important; }
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.page { max-width: 1000px; margin: 0 auto; padding: 18px 16px 40px; }
+
+/* шапка */
+.top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+.brand { font-size: 19px; font-weight: 500; margin: 0; }
+.chip { font-size: 12px; padding: 3px 12px; border-radius: 999px; background: var(--sel-bg); color: var(--sel-text); }
+.session { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+
+/* карточки и раскладка */
+.narrow { max-width: 350px; margin: 10px auto 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.grid > * { min-width: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.card-head h2 { margin: 0; }
+h2 { font-size: 15px; font-weight: 500; margin: 0 0 10px; }
+.center { text-align: center; margin: 4px 0 14px; }
+.muted { color: var(--text-2); }
+.mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; }
+.hint { margin: 0 0 8px; font-size: 12px; color: var(--text-2); }
+.empty { font-size: 13px; color: var(--text-2); margin: 0; }
+
+/* поля и кнопки */
+input, select {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  margin-bottom: 8px;
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.primary { background: var(--primary); color: #FFFFFF; border: 1px solid var(--primary); }
+.primary:hover { background: var(--primary-hover); }
+.secondary { background: var(--card); color: var(--text); border: 1px solid var(--field-line); }
+.secondary:hover { background: var(--bg); }
+.danger { background: var(--card); color: var(--bad-text); border: 1px solid var(--bad-text); }
+.danger:hover { background: var(--bad-bg); }
+.full { width: 100%; }
+.buttons { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+.pair { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.pair > input, .pair > select { flex: 1 1 140px; width: auto; min-width: 0; }
+.pair > button { margin-bottom: 8px; }
+summary { cursor: pointer; font-size: 14px; margin-bottom: 8px; }
+
+/* вкладки */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.tab { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--text-2); }
+.tab.active { color: var(--text); border-bottom-color: var(--primary); }
+
+/* пакет: цепочка статусов, id, список */
+.unit-line { margin: 4px 0 8px; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.chain { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.step { font-size: 11px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--text-2); }
+.step.current { background: var(--sel-bg); color: var(--sel-text); border-color: var(--primary); }
+.id-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.unit-item {
+  display: block; width: 100%; text-align: left; border-radius: 12px;
+  background: var(--card); color: var(--text); border: 1px solid var(--line);
+  padding: 8px 12px; margin-bottom: 8px;
+}
+.unit-item:hover { border-color: var(--primary); }
+.unit-item.active { border-color: var(--primary); background: var(--sel-bg); }
+.unit-item .row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.unit-item .sub { font-size: 12px; color: var(--text-2); }
+
+/* история: линия с точками */
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline li { position: relative; padding: 0 0 12px 20px; font-size: 13px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.timeline li::before { content: ""; position: absolute; left: 0; top: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--primary); }
+.timeline li::after { content: ""; position: absolute; left: 4px; top: 18px; bottom: 0; width: 1px; background: var(--line); }
+.timeline li:last-child::after { display: none; }
+.timeline .when { color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* жёлтая полоса "пропуск истёк" */
+.banner { background: var(--warn-bg); color: var(--warn-text); border-radius: 12px; padding: 8px 14px; font-size: 14px; margin-bottom: 12px; }
+
+/* ответ сервера */
+.line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.badge { font-size: 12px; font-weight: 500; padding: 3px 12px; border-radius: 999px; }
+.ok { background: var(--ok-bg); color: var(--ok-text); }
+.warn { background: var(--warn-bg); color: var(--warn-text); }
+.bad { background: var(--bad-bg); color: var(--bad-text); }
+.note { font-size: 13px; color: var(--text-2); }
+.fields { margin: 0; }
+.field { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 13px; }
+.field dt { color: var(--text-2); }
+.field dd { margin: 0; font-family: ui-monospace, Consolas, monospace; text-align: right; overflow-wrap: anywhere; }
+
+@media (max-width: 520px) {
+  .session { margin-left: 0; width: 100%; }
+}
