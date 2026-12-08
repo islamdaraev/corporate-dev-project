@@ -1,5 +1,6 @@
 package bloodbank.domain;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -10,4 +11,7 @@ public interface StatusHistoryRepository {
 
     /** По порядку, от первой записи к последней. */
     List<StatusChange> findByUnit(UUID unitId);
+
+    /** Все изменения, новые сверху. user и day необязательные (null: не фильтровать). */
+    List<AuditEntry> search(String user, OffsetDateTime dayStart, int page, int size);
 }

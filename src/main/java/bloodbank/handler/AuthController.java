@@ -2,6 +2,7 @@ package bloodbank.handler;
 
 import bloodbank.config.TokenService;
 import bloodbank.config.UserService;
+import bloodbank.domain.Profile;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -43,15 +44,16 @@ public class AuthController {
             description = "Роль всегда USER: он только следит за пакетами, которые ему назначили")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Пользователь создан"),
-            @ApiResponse(responseCode = "400", description = "Имя или пароль не проходят правила"),
-            @ApiResponse(responseCode = "409", description = "Имя занято"),
+            @ApiResponse(responseCode = "400", description = "Имя, пароль или данные не проходят правила"),
+            @ApiResponse(responseCode = "409", description = "Имя, ИИН или почта заняты"),
             @ApiResponse(responseCode = "429", description = "Слишком много запросов на регистрацию с этого адреса")
     })
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse register(@RequestBody RegisterRequest body, HttpServletRequest request) {
         limiter.registration(request.getRemoteAddr());
-        return UserResponse.from(users.register(body.username(), body.password()));
+        Profile profile = new Profile(body.fullName(), body.iin(), body.phone(), body.email());
+        return UserResponse.from(users.register(body.username(), body.password(), profile));
     }
 
     @Operation(summary = "Войти и получить токен",

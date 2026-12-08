@@ -33,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**D — Dependency Inversion
@@ -80,6 +81,31 @@ public class BloodUnitService {
     @Transactional
     public BloodUnitView release(BloodUnitId id, String actor) {
         return moveTo(require(id), BloodUnitStatus.RELEASED, actor);
+    }
+
+    /**
+     * Списать пакет (COLLECTED, TESTED или RELEASED -> DISCARDED). Могут обе роли сотрудников.
+     * Выданный или уже списанный пакет не пустят правила статусов (409).
+     */
+    @Transactional
+    public BloodUnitView discard(BloodUnitId id, String reason, String actor) {
+        BloodUnitView unit = moveTo(require(id), BloodUnitStatus.DISCARDED, actor);
+        // причину пишет человек: убираем переводы строк, чтобы нельзя было подделать строку в логе
+        String clean = reason.replace('\n', ' ').replace('\r', ' ');
+        log.info("пакет {} списан, причина: {}", unit.number().value(), clean);
+        return unit;
+    }
+
+    /** Статистика по статусам. Только главврач: это второй замок, первый в SecurityConfig. */
+    @PreAuthorize("hasRole('CHIEF_PHYSICIAN')")
+    public Map<String, Long> stats() {
+        return units.countByStatus();
+    }
+
+    /** Запас по группам: только годные к выдаче. */
+    @PreAuthorize("hasRole('CHIEF_PHYSICIAN')")
+    public Map<String, Long> stock() {
+        return units.countReleasedByGroup();
     }
 
     /**
@@ -191,6 +217,16 @@ public class BloodUnitService {
     /** "Мои пакеты": только те, что назначены этому пользователю. */
     public List<BloodUnitView> myUnits(String username) {
         return units.findByRecipient(username);
+    }
+
+    /** Список пакетов с фильтрами. */
+    public List<BloodUnitView> search(BloodUnitStatus status, BloodGroup bloodGroup, RhFactor rhFactor,
+                                      int page, int size) {
+        return units.search(
+                status == null ? null : status.name(),
+                bloodGroup == null ? null : bloodGroup.name(),
+                rhFactor == null ? null : rhFactor.name(),
+                page, size);
     }
 
     /**

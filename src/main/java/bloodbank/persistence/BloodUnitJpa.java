@@ -12,7 +12,9 @@ import org.springframework.stereotype.Repository;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -115,6 +117,35 @@ public class BloodUnitJpa implements BloodUnitRepository {
         return n > 0;
     }
 
+    /** Считает сама база (group by), пакеты в память не загружаются. */
+    @Override
+    public Map<String, Long> countByStatus() {
+        List<Object[]> rows = em.createQuery(
+                        "select b.status, count(b) from BloodUnitEntity b group by b.status order by b.status",
+                        Object[].class)
+                .getResultList();
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (Object[] row : rows) {
+            result.put((String) row[0], (Long) row[1]);
+        }
+        return result;
+    }
+
+    @Override
+    public Map<String, Long> countReleasedByGroup() {
+        List<Object[]> rows = em.createQuery(
+                        "select b.bloodGroup, b.rhFactor, count(b) from BloodUnitEntity b "
+                                + "where b.status = 'RELEASED' and b.bloodGroup is not null and b.rhFactor is not null "
+                                + "group by b.bloodGroup, b.rhFactor",
+                        Object[].class)
+                .getResultList();
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (Object[] row : rows) {
+            result.put(row[0] + "_" + row[1], (Long) row[2]);
+        }
+        return result;
+    }
+
     @Override
     public int updateDescription(UUID id, String title, String bloodGroup, String rhFactor) {
         return em.createQuery(
@@ -133,6 +164,41 @@ public class BloodUnitJpa implements BloodUnitRepository {
         return em.createQuery("delete from BloodUnitEntity b where b.id = :id and b.status = 'COLLECTED'")
                 .setParameter("id", id)
                 .executeUpdate();
+    }
+
+    @Override
+    public List<BloodUnitView> search(String status, String bloodGroup, String rhFactor, int page, int size) {
+        // куски запроса фиксированные, а значения подставляются параметрами: SQL-инъекции нет
+        StringBuilder jpql = new StringBuilder(SELECT).append("where 1 = 1 ");
+        if (status != null) {
+            jpql.append("and b.status = :status ");
+        }
+        if (bloodGroup != null) {
+            jpql.append("and b.bloodGroup = :bloodGroup ");
+        }
+        if (rhFactor != null) {
+            jpql.append("and b.rhFactor = :rhFactor ");
+        }
+        jpql.append("order by b.createdAt desc, b.businessKey desc");
+
+        var query = em.createQuery(jpql.toString(), Object[].class);
+        if (status != null) {
+            query.setParameter("status", status);
+        }
+        if (bloodGroup != null) {
+            query.setParameter("bloodGroup", bloodGroup);
+        }
+        if (rhFactor != null) {
+            query.setParameter("rhFactor", rhFactor);
+        }
+        query.setFirstResult(page * size);
+        query.setMaxResults(size);
+
+        List<BloodUnitView> result = new ArrayList<>();
+        for (Object[] row : query.getResultList()) {
+            result.add(toView(row));
+        }
+        return result;
     }
 
     private static BloodUnitView toView(Object[] row) {

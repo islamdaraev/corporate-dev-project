@@ -3,10 +3,13 @@ package bloodbank.config;
 import bloodbank.domain.AppUser;
 import bloodbank.domain.AppUserRepository;
 import bloodbank.domain.BloodUnitRepository;
+import bloodbank.domain.ContactTaken;
 import bloodbank.domain.InvalidInput;
 import bloodbank.domain.MissingUser;
+import bloodbank.domain.Profile;
 import bloodbank.domain.Role;
 import bloodbank.domain.RoleChangeForbidden;
+import bloodbank.domain.UserCard;
 import bloodbank.domain.UsernameTaken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,8 +25,9 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Пользователи: регистрация, первый главврач и назначение ролей.
+ * Пользователи: регистрация, поиск, первый главврач и назначение ролей.
  * Пароль здесь превращается в хэш и дальше не живёт: ни в таблице, ни в ответе, ни в логе.
+ * ИИН в лог тоже не пишем.
  */
 @Service
 public class UserService {
@@ -31,6 +35,9 @@ public class UserService {
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
     private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9._-]{3,32}");
     private static final int PASSWORD_MIN = 8;
+    private static final Pattern IIN = Pattern.compile("[0-9]{12}");
+    private static final Pattern PHONE = Pattern.compile("\\+?[0-9]{10,15}");
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
     // BCrypt учитывает только первые 72 байта пароля: остальное он молча отрезал бы
     private static final int PASSWORD_MAX_BYTES = 72;
 
@@ -52,7 +59,13 @@ public class UserService {
     /** Открытая регистрация. Роль всегда USER: из запроса роль не читается вообще. */
     @Transactional
     public AppUser register(String username, String password) {
-        return create(username, password, Role.USER);
+        return create(username, password, Role.USER, Profile.EMPTY);
+    }
+
+    /** Та же регистрация, но с данными человека. */
+    @Transactional
+    public AppUser register(String username, String password, Profile profile) {
+        return create(username, password, Role.USER, checked(profile));
     }
 
     /**
@@ -61,7 +74,7 @@ public class UserService {
      */
     @Transactional
     public AppUser createFirstChief(String username, String password) {
-        return create(username, password, Role.CHIEF_PHYSICIAN);
+        return create(username, password, Role.CHIEF_PHYSICIAN, Profile.EMPTY);
     }
 
     public boolean chiefExists() {
@@ -72,6 +85,30 @@ public class UserService {
     public AppUser require(String username) {
         String name = normalize(username);
         return users.findByUsername(name).orElseThrow(() -> new MissingUser(name));
+    }
+
+    /** Карточка человека по имени для входа. */
+    public UserCard card(String username) {
+        AppUser user = require(username);
+        return new UserCard(user.username(), user.role(),
+                users.findProfile(user.username()).orElse(Profile.EMPTY));
+    }
+
+    /**
+     * Врач ищет получателя: 12 цифр это ИИН, есть @ это почта, иначе имя.
+     * По 12 цифрам имя НЕ ищем: иначе кто-то взял бы себе имя из чужого ИИН и получил бы чужой пакет.
+     */
+    @PreAuthorize("hasRole('CHIEF_PHYSICIAN')")
+    public UserCard search(String query) {
+        String text = query.trim();
+        if (IIN.matcher(text).matches()) {
+            return card(users.findUsernameByIin(text).orElseThrow(() -> new MissingUser("по этому ИИН")));
+        }
+        if (text.contains("@")) {
+            return card(users.findUsernameByEmail(text.toLowerCase(Locale.ROOT))
+                    .orElseThrow(() -> new MissingUser("по этой почте")));
+        }
+        return card(text);
     }
 
     /**
@@ -99,7 +136,39 @@ public class UserService {
         return new AppUser(target.id(), target.username(), target.passwordHash(), role);
     }
 
-    private AppUser create(String username, String password, Role role) {
+    /** Все четыре поля необязательные (главврач и старые аккаунты без них), но заполненные должны быть верными. */
+    private static Profile checked(Profile profile) {
+        String fullName = trimmed(profile.fullName());
+        String iin = trimmed(profile.iin());
+        String phone = trimmed(profile.phone());
+        String email = trimmed(profile.email());
+        if (fullName != null && (fullName.length() < 2 || fullName.length() > 100)) {
+            throw new InvalidInput("fullName must be 2-100 characters");
+        }
+        if (iin != null && !IIN.matcher(iin).matches()) {
+            throw new InvalidInput("iin must be 12 digits");
+        }
+        if (phone != null) {
+            phone = phone.replaceAll("[ ()-]", "");
+            if (!PHONE.matcher(phone).matches()) {
+                throw new InvalidInput("phone must be 10-15 digits");
+            }
+        }
+        if (email != null) {
+            email = email.toLowerCase(Locale.ROOT);
+            if (email.length() > 100 || !EMAIL.matcher(email).matches()) {
+                throw new InvalidInput("email is not valid");
+            }
+        }
+        return new Profile(fullName, iin, phone, email);
+    }
+
+    /** Пустая строка это то же самое, что поле не заполнено. */
+    private static String trimmed(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private AppUser create(String username, String password, Role role, Profile profile) {
         if (username == null || !USERNAME.matcher(username).matches()) {
             throw new InvalidInput("username must be 3-32 characters: latin letters, digits, dot, dash, underscore");
         }
@@ -116,12 +185,21 @@ public class UserService {
         if (users.findByUsername(name).isPresent()) {
             throw new UsernameTaken(name);
         }
+        if (profile.iin() != null && users.findUsernameByIin(profile.iin()).isPresent()) {
+            throw new ContactTaken("iin");
+        }
+        if (profile.email() != null && users.findUsernameByEmail(profile.email()).isPresent()) {
+            throw new ContactTaken("email");
+        }
         AppUser user = new AppUser(UUID.randomUUID(), name, encoder.encode(password), role);
         try {
-            users.add(user);
+            users.add(user, profile);
         } catch (DataIntegrityViolationException ex) {
             // две регистрации одновременно: проверку выше прошли обе, а UNIQUE в базе пустит только одну
-            throw new UsernameTaken(name);
+            if (profile.iin() == null && profile.email() == null) {
+                throw new UsernameTaken(name);
+            }
+            throw new ContactTaken("username, iin or email");
         }
         log.info("новый пользователь {} с ролью {}", name, role);
         return user;
