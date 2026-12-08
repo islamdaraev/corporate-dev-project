@@ -1,6 +1,7 @@
 package bloodbank.domain;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -41,9 +42,18 @@ public interface BloodUnitRepository {
 
     boolean hasUnitsOfRecipient(String username);
 
+    /** Сколько пакетов в каждом статусе. Статусов, где пакетов нет, в ответе нет. */
+    Map<String, Long> countByStatus();
+
+    /** Сколько годных к выдаче пакетов каждой группы. Ключ вида A_POSITIVE. */
+    Map<String, Long> countReleasedByGroup();
+
     /** Меняет название, группу и резус, только в статусах COLLECTED и TESTED. */
     int updateDescription(UUID id, String title, String bloodGroup, String rhFactor);
 
     /** Удаляет пакет, только в статусе COLLECTED. История уходит вместе с ним (каскад в базе). */
     int deleteCollected(UUID id);
+
+    /** Список для сотрудников. Фильтры необязательные (null: не фильтровать). page с нуля, size штук на странице. */
+    List<BloodUnitView> search(String status, String bloodGroup, String rhFactor, int page, int size);
 }

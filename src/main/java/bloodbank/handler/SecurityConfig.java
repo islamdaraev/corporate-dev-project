@@ -10,6 +10,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 /**
  * Цепочка фильтров: стоит перед контроллером и проверяет каждый запрос.
@@ -39,13 +40,20 @@ public class SecurityConfig {
                                 "/css/**", "/js/**").permitAll()
                         // 4. Swagger: описание API открыто без токена
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        // 5. только главврач: выдать, назначить получателя, удалить, работать с пользователями
+                        // 5. только главврач: выдать, назначить получателя, удалить, пользователи, статистика,
+                        // журнал, решить заявку
                         .requestMatchers(HttpMethod.POST, "/api/v1/blood-units/*/issue").hasRole("CHIEF_PHYSICIAN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/blood-units/*/recipient").hasRole("CHIEF_PHYSICIAN")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/blood-units/*").hasRole("CHIEF_PHYSICIAN")
                         .requestMatchers("/api/v1/users/**").hasRole("CHIEF_PHYSICIAN")
-                        // 6. "мои пакеты": только USER
-                        .requestMatchers(HttpMethod.GET, "/api/v1/my/blood-units").hasRole("USER")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/stats", "/api/v1/stats/stock", "/api/v1/audit")
+                        .hasRole("CHIEF_PHYSICIAN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/requests/*/approve", "/api/v1/requests/*/reject")
+                        .hasRole("CHIEF_PHYSICIAN")
+                        // 6. "моё": только USER. Пакеты, данные из регистрации и заявки на кровь
+                        .requestMatchers(HttpMethod.GET, "/api/v1/my/blood-units", "/api/v1/my/profile",
+                                "/api/v1/my/requests").hasRole("USER")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/my/requests").hasRole("USER")
                         // 7. история и "кто я": любой вошедший. Чей пакет, проверяет сервис (владелец)
                         .requestMatchers(HttpMethod.GET, "/api/v1/blood-units/*/history")
                         .hasAnyRole("USER", "LAB_TECHNICIAN", "CHIEF_PHYSICIAN")
@@ -61,6 +69,13 @@ public class SecurityConfig {
                         .accessDeniedHandler(errors))
                 // без кук и сессий: токен приходит в заголовке, поэтому CSRF не нужен
                 .csrf(csrf -> csrf.disable())
+                // защитные заголовки в каждом ответе. Браузер берёт скрипты и стили только с нашего сайта
+                // (CSP), не даёт вставить страницу в чужой iframe и не сообщает другим сайтам наш адрес
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(
+                                "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+                                        + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'"))
+                        .referrerPolicy(ref -> ref.policy(ReferrerPolicy.NO_REFERRER)))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .build();
     }

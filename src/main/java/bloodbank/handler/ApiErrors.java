@@ -1,11 +1,14 @@
 package bloodbank.handler;
 
+import bloodbank.domain.ContactTaken;
 import bloodbank.domain.DuplicateBloodUnit;
 import bloodbank.domain.ForbiddenTransition;
 import bloodbank.domain.InvalidInput;
 import bloodbank.domain.MissingBloodUnit;
+import bloodbank.domain.MissingRequest;
 import bloodbank.domain.MissingUser;
 import bloodbank.domain.RecipientMissing;
+import bloodbank.domain.RequestConflict;
 import bloodbank.domain.RoleChangeForbidden;
 import bloodbank.domain.UnitLocked;
 import bloodbank.domain.UsernameTaken;
@@ -28,6 +31,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Arrays;
+import java.util.UUID;
 
 /**
  * Единственное место, которое знает про коды 400, 401, 403, 404, 409, 415, 429 и 500
@@ -48,10 +52,11 @@ public class ApiErrors {
                 : error.getField() + " " + error.getDefaultMessage();
         return answer(HttpStatus.BAD_REQUEST, "VALIDATION", message, correlation(req));
     }
-    /** В пути не UUID (например номер BU-... вместо id). */
+    /** В адресе не то значение: не UUID (например номер BU-... вместо id), не тот статус или не дата. */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiError> notUuid(MethodArgumentTypeMismatchException ex, HttpServletRequest req) {
-        return answer(HttpStatus.BAD_REQUEST, "VALIDATION", ex.getName() + " must be a UUID", correlation(req));
+        String expected = UUID.class.equals(ex.getRequiredType()) ? " must be a UUID" : " has a wrong value";
+        return answer(HttpStatus.BAD_REQUEST, "VALIDATION", ex.getName() + expected, correlation(req));
     }
 
     /**
@@ -115,6 +120,21 @@ public class ApiErrors {
     @ExceptionHandler(UsernameTaken.class)
     public ResponseEntity<ApiError> usernameTaken(UsernameTaken ex, HttpServletRequest req) {
         return answer(HttpStatus.CONFLICT, "USERNAME_TAKEN", ex.getMessage(), correlation(req));
+    }
+
+    @ExceptionHandler(ContactTaken.class)
+    public ResponseEntity<ApiError> contactTaken(ContactTaken ex, HttpServletRequest req) {
+        return answer(HttpStatus.CONFLICT, "CONTACT_TAKEN", ex.getMessage(), correlation(req));
+    }
+
+    @ExceptionHandler(MissingRequest.class)
+    public ResponseEntity<ApiError> missingRequest(MissingRequest ex, HttpServletRequest req) {
+        return answer(HttpStatus.NOT_FOUND, "NOT_FOUND", ex.getMessage(), correlation(req));
+    }
+
+    @ExceptionHandler(RequestConflict.class)
+    public ResponseEntity<ApiError> requestConflict(RequestConflict ex, HttpServletRequest req) {
+        return answer(HttpStatus.CONFLICT, "REQUEST_CONFLICT", ex.getMessage(), correlation(req));
     }
 
     @ExceptionHandler(MissingUser.class)

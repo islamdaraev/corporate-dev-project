@@ -1,5 +1,6 @@
 package bloodbank.persistence;
 
+import bloodbank.domain.AuditEntry;
 import bloodbank.domain.BloodUnitStatus;
 import bloodbank.domain.StatusChange;
 import bloodbank.domain.StatusHistoryRepository;
@@ -44,5 +45,30 @@ public class StatusHistoryJpa implements StatusHistoryRepository {
                     (Boolean) row[4]));
         }
         return result;
+    }
+
+    @Override
+    public List<AuditEntry> search(String user, OffsetDateTime dayStart, int page, int size) {
+        // куски запроса фиксированные, значения только параметрами
+        StringBuilder jpql = new StringBuilder("select new bloodbank.domain.AuditEntry(h.changedAt, h.changedBy, "
+                + "b.businessKey, h.fromStatus, h.toStatus, h.migrated) "
+                + "from StatusHistoryEntity h, BloodUnitEntity b where b.id = h.unitId ");
+        if (user != null) {
+            jpql.append("and h.changedBy = :user ");
+        }
+        if (dayStart != null) {
+            jpql.append("and h.changedAt >= :start and h.changedAt < :end ");
+        }
+        jpql.append("order by h.id desc");
+
+        var query = em.createQuery(jpql.toString(), AuditEntry.class);
+        if (user != null) {
+            query.setParameter("user", user);
+        }
+        if (dayStart != null) {
+            query.setParameter("start", dayStart);
+            query.setParameter("end", dayStart.plusDays(1));
+        }
+        return query.setFirstResult(page * size).setMaxResults(size).getResultList();
     }
 }
