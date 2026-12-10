@@ -3,6 +3,8 @@ target/
 *.iml
 *.iws
 *.ipr
+.env
+*.pem
 
 # настройки с секретами и паролями: только на своём компьютере, в git не попадают
 secrets.properties

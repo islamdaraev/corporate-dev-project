@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: css
+      POSTGRES_PASSWORD: ${CSS_DB_PASSWORD:?заполните CSS_DB_PASSWORD в .env}
+      POSTGRES_DB: css
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U css -d css']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  hospital-stub:
+    image: wiremock/wiremock:3.9.1
+    volumes:
+      - ./wiremock:/home/wiremock
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      hospital-stub:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      CSS_DB_URL: jdbc:postgresql://db:5432/css
+      CSS_DB_USER: css
+      CSS_DB_PASSWORD: ${CSS_DB_PASSWORD}
+      CSS_JWT_SECRET: ${CSS_JWT_SECRET:?заполните CSS_JWT_SECRET в .env}
+      CSS_ADMIN_USERNAME: ${CSS_ADMIN_USERNAME:-}
+      CSS_ADMIN_PASSWORD: ${CSS_ADMIN_PASSWORD:-}
+      APP_DOWNSTREAM_BASEURL: http://hospital-stub:8080
+    ports:
+      - '127.0.0.1:8080:8080'
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:8080/actuator/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+volumes:
+  pgdata:

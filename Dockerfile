@@ -5,6 +5,7 @@ COPY src src
 RUN mvn -B -ntp -DskipTests package
 
 FROM eclipse-temurin:21-jre-jammy
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 RUN useradd --system --uid 10001 app
 COPY --from=build /src/target/*.jar app.jar
