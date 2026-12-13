@@ -44,5 +44,5 @@ jobs:
         run: |
           install -m 600 /dev/null key
           printf '%s\n' "$KEY" > key
-          ssh -i key -o StrictHostKeyChecking=accept-new "$SSH_USER@$HOST" "cd ПАПКА_ПРОЕКТА && git fetch origin && git checkout -B main origin/main && docker compose up -d --build"
+          ssh -i key -o StrictHostKeyChecking=accept-new "$SSH_USER@$HOST" "cd /home/ubuntu/corporate-dev-project && git fetch origin && git checkout -B main origin/main && docker compose up -d --build"
           rm -f key
