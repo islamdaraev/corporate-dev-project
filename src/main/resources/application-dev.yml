@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/css
+    username: css
+    password: ${CSS_DB_PASSWORD}
+
+app:
+  downstream:
+    base-url: http://localhost:9090
+    timeout: 2s
+  jwt:
+    # значения в файле нет: берётся из secrets.properties или переменной окружения. Не короче 32 символов
+    secret: ${CSS_JWT_SECRET}
