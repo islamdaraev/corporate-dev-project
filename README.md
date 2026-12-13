@@ -558,7 +558,7 @@ docker run --rm -p 8080:8080 `
 ### CI
 
 На каждый push GitHub Actions запускает `mvn verify`.
-Зелёный запуск: <ссылка на запуск в Actions>
+Зелёный запуск на `main`: https://github.com/islamdaraev/corporate-dev-project/actions/runs/49151277329
 ## Запуск через Docker Compose
 
 Так проект запускается и на ноутбуке, и на сервере. Поднимаются три контейнера: приложение, база PostgreSQL 16 и заглушка больницы (WireMock). Таблицы создаёт Flyway при первом старте.
