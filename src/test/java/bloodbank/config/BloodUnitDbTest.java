@@ -46,10 +46,10 @@ class BloodUnitDbTest {
     @Test
     void secondRequestKeepsTheFirst() {
         BloodUnitNumber number = new BloodUnitNumber("BU-2026-000002");
-        service.register(BloodUnitId.newId(), number, "Первая заявка");
+        service.register(BloodUnitId.newId(), number, "Первая заявка", "tester");
 
         assertThrows(DuplicateBloodUnit.class,
-                () -> service.register(BloodUnitId.newId(), number, "Ещё раз"));
+                () -> service.register(BloodUnitId.newId(), number, "Ещё раз", "tester"));
 
         assertEquals(1, units.count("BU-2026-000002"));
     }
