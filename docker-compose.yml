@@ -36,6 +36,9 @@ services:
       CSS_ADMIN_USERNAME: ${CSS_ADMIN_USERNAME:-}
       CSS_ADMIN_PASSWORD: ${CSS_ADMIN_PASSWORD:-}
       APP_DOWNSTREAM_BASEURL: http://hospital-stub:8080
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      JAVA_TOOL_OPTIONS: -Xmx256m
+      APP_LIMITS_REGISTERMAXREQUESTS: "30"
     ports:
       - '127.0.0.1:8080:8080'
     healthcheck:
