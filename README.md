@@ -558,7 +558,7 @@ docker run --rm -p 8080:8080 `
 ### CI
 
 На каждый push GitHub Actions запускает `mvn verify`.
-Зелёный запуск на `main`: https://github.com/islamdaraev/corporate-dev-project/actions/runs/49151277329
+Зелёный запуск на `main`: https://github.com/islamdaraev/corporate-dev-project/actions/runs/49155334871
 ## Запуск через Docker Compose
 
 Так проект запускается и на ноутбуке, и на сервере. Поднимаются три контейнера: приложение, база PostgreSQL 16 и заглушка больницы (WireMock). Таблицы создаёт Flyway при первом старте.
@@ -601,7 +601,7 @@ docker compose up --build
 На сервере:
 
 - значения настроек лежат только в `.env`, в git их нет;
-- порты базы и приложения слушают только внутри сервера (`127.0.0.1`), снаружи открыты 80 и 443, SSH доступен только с одного адреса;
+- порты базы и приложения слушают только внутри сервера (`127.0.0.1`), снаружи открыты 80 и 443, а также порт 22 для SSH: он нужен, чтобы GitHub Actions мог обновлять сервер, вход только по ключу;
 - Caddy передаёт приложению настоящий адрес посетителя (`SERVER_FORWARD_HEADERS_STRATEGY=native`), поэтому блокировка перебора работает для каждого отдельно;
 - память Java ограничена под маленький сервер (`JAVA_TOOL_OPTIONS=-Xmx256m`);
 - лимит регистраций с одного адреса на показе поднят до 30 в час (`APP_LIMITS_REGISTERMAXREQUESTS`), на обычном запуске он 5.
@@ -612,7 +612,7 @@ docker compose up --build
 
 CI: на каждый push GitHub Actions (`.github/workflows/ci.yml`) запускает `mvn verify`.
 
-CD: сервер на AWS раз в 5 минут проверяет ветку `feature/endterm/common`. Если там новый коммит, он забирает код и пересобирает контейнеры (`docker compose up -d --build`). Значения секретов при этом остаются в `.env` на сервере и в репозиторий не попадают.
+CD: вторая джоба `deploy` в `.github/workflows/ci.yml`. Она запускается только после зелёной джобы `verify` и только при push в `main` (на pull request пропускается). Джоба заходит на сервер AWS по SSH и выполняет `git fetch`, `git checkout -B main origin/main` и `docker compose up -d --build`. Адрес сервера, пользователь и SSH-ключ лежат в секретах GitHub (`EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`), в репозиторий они не попадают. Других автоматических обновлений на сервере нет. Зелёный запуск с обеими джобами: https://github.com/islamdaraev/corporate-dev-project/actions/runs/49155334871
 
 ## Что сделано для безопасности
 
